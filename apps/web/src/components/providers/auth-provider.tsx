@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { logger } from '@/lib/logging/logger';
 
 export enum Action {
   Manage = 'manage',
@@ -62,7 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const data = await res.json();
       setUser(data.user ?? null);
-    } catch {
+    } catch (error) {
+      logger.error('Failed to refresh authentication session', {
+        error: error instanceof Error ? error.message : String(error),
+      });
       setUser(null);
     }
   }, []);
