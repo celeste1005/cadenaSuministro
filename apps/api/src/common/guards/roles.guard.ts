@@ -14,11 +14,13 @@ export class RolesGuard implements CanActivate {
     const user = request.user;
     
     // Si no hay usuario o no tiene rol, denegar
-    if (!user || !user.role) {
+    if (!user || !user.role || !user.role.name) {
       return false;
     }
 
-    // Permitir si el usuario tiene uno de los roles requeridos
-    return roles.includes(user.role.name.toLowerCase()) || roles.includes('admin');
+    const userRole = user.role.name.toLowerCase();
+
+    // Permitir si el usuario tiene uno de los roles requeridos, o si es admin (superusuario)
+    return roles.map((r) => r.toLowerCase()).includes(userRole) || userRole === 'admin';
   }
 }

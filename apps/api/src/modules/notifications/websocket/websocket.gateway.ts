@@ -6,11 +6,13 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger, UseGuards } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    credentials: true,
   },
   namespace: 'notifications',
 })
@@ -21,12 +23,38 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   private readonly logger = new Logger(NotificationsGateway.name);
   private userSockets = new Map<string, string>(); // userId -> socketId
 
+  constructor(private readonly jwtService: JwtService) {}
+
   handleConnection(client: Socket) {
-    const userId = client.handshake.query.userId as string;
-    if (userId) {
-      this.userSockets.set(userId, client.id);
-      this.logger.log(`Client connected: ${client.id} (User: ${userId})`);
+    const token =
+      (client.handshake.auth?.token as string | undefined) ||
+      this.extractBearer(client.handshake.headers.authorization);
+
+    if (!token) {
+      this.logger.warn(`Client rejected (no token): ${client.id}`);
+      client.disconnect(true);
+      return;
     }
+
+    let userId: string;
+    try {
+      const payload = this.jwtService.verify<{ sub: string }>(token);
+      userId = payload.sub;
+    } catch {
+      this.logger.warn(`Client rejected (invalid token): ${client.id}`);
+      client.disconnect(true);
+      return;
+    }
+
+    this.userSockets.set(userId, client.id);
+    this.logger.log(`Client connected: ${client.id} (User: ${userId})`);
+  }
+
+  private extractBearer(header?: string): string | undefined {
+    if (header?.startsWith('Bearer ')) {
+      return header.slice(7);
+    }
+    return undefined;
   }
 
   handleDisconnect(client: Socket) {
