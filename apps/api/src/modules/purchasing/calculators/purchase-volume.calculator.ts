@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage, toNumber } from '../../../common/utils';
 
 export interface PurchaseVolumeResult {
   volumePercentage: number;
@@ -28,7 +29,7 @@ export class PurchaseVolumeCalculator {
       _sum: { totalAmount: true },
       where: {
         companyId,
-        orderDate: { gte: startDate, lte: endDate },
+        orderDate: dateRange(startDate, endDate),
         status: 'approved',
       },
     });
@@ -37,16 +38,16 @@ export class PurchaseVolumeCalculator {
       _sum: { totalAmount: true },
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
-    const totalPurchases = Number(purchases._sum.totalAmount || 0);
-    const totalSales = Number(sales._sum.totalAmount || 0);
-    const volumePercentage = totalSales > 0 ? (totalPurchases / totalSales) * 100 : 0;
+    const totalPurchases = toNumber(purchases._sum.totalAmount);
+    const totalSales = toNumber(sales._sum.totalAmount);
+    const volumePercentage = safePercentage(totalPurchases, totalSales);
 
     return {
-      volumePercentage: Number(volumePercentage.toFixed(2)),
+      volumePercentage,
       totalPurchases,
       totalSales,
     };

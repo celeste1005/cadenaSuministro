@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  dateRange,
+  eachMonth,
+  MONTH_LABELS_ES,
+  safePercentage,
+  toNumber,
+} from '../../../common/utils';
 
 @Injectable()
 export class TransportVsSalesCalculator {
@@ -23,10 +30,7 @@ export class TransportVsSalesCalculator {
       },
       where: {
         companyId,
-        costDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        costDate: dateRange(startDate, endDate),
       },
     });
 
@@ -36,34 +40,27 @@ export class TransportVsSalesCalculator {
       },
       where: {
         companyId,
-        saleDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
-    const totalTransportCost = Number(transportCosts._sum.amount || 0);
-    const totalSales = Number(sales._sum.totalAmount || 0);
-    const percentage = totalSales > 0 ? (totalTransportCost / totalSales) * 100 : 0;
+    const totalTransportCost = toNumber(transportCosts._sum.amount);
+    const totalSales = toNumber(sales._sum.totalAmount);
+    const percentage = safePercentage(totalTransportCost, totalSales);
 
     return {
       totalTransportCost,
       totalSales,
-      percentage: Number(percentage.toFixed(2)),
+      percentage,
     };
   }
 
   async getMonthlyData(companyId: string, year: number): Promise<any[]> {
     const results = [];
-    const months = [
-      'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 
-      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
-    ];
+    const months = eachMonth(new Date(year, 0, 1), new Date(year, 11, 31));
 
-    for (let i = 0; i < 12; i++) {
-      const monthStart = new Date(year, i, 1);
-      const monthEnd = new Date(year, i + 1, 0);
+    for (let i = 0; i < months.length; i++) {
+      const { monthStart, monthEnd } = months[i];
 
       const tc = await this.prisma.transportCost.aggregate({
         _sum: {
@@ -71,10 +68,7 @@ export class TransportVsSalesCalculator {
         },
         where: {
           companyId,
-          costDate: {
-            gte: monthStart,
-            lte: monthEnd,
-          },
+          costDate: dateRange(monthStart, monthEnd),
         },
       });
 
@@ -84,22 +78,18 @@ export class TransportVsSalesCalculator {
         },
         where: {
           companyId,
-          saleDate: {
-            gte: monthStart,
-            lte: monthEnd,
-          },
+          saleDate: dateRange(monthStart, monthEnd),
         },
       });
 
-      const transportCost = Number(tc._sum.amount || 0);
-      const totalSales = Number(s._sum.totalAmount || 0);
-      const percentage = totalSales > 0 ? (transportCost / totalSales) * 100 : 0;
+      const transportCost = toNumber(tc._sum.amount);
+      const totalSales = toNumber(s._sum.totalAmount);
 
       results.push({
-        month: months[i],
+        month: MONTH_LABELS_ES[monthStart.getMonth()],
         transportCost,
         totalSales,
-        percentage: Number(percentage.toFixed(2)),
+        percentage: safePercentage(transportCost, totalSales),
       });
     }
 

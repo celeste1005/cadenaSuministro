@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../../common/utils';
 
 @Injectable()
 export class AdminProductivityCalculator {
@@ -14,7 +15,7 @@ export class AdminProductivityCalculator {
       _sum: { totalAmount: true },
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate }
+        saleDate: dateRange(startDate, endDate)
       }
     });
 
@@ -23,17 +24,17 @@ export class AdminProductivityCalculator {
       where: {
         companyId,
         costCenter: 'ADMIN',
-        costDate: { gte: startDate, lte: endDate }
+        costDate: dateRange(startDate, endDate)
       }
     });
 
-    const totalSales = Number(sales._sum.totalAmount || 0);
-    const totalCosts = Number(adminCosts._sum.amount || 0);
+    const totalSales = toNumber(sales._sum.totalAmount);
+    const totalCosts = toNumber(adminCosts._sum.amount);
 
-    const productivity = totalCosts > 0 ? totalSales / totalCosts : 0;
+    const productivity = safeDivide(totalSales, totalCosts);
 
     return {
-      value: Number(productivity.toFixed(2)),
+      value: roundTo(productivity),
       output: totalSales,
       input: totalCosts,
       unit: 'ratio'

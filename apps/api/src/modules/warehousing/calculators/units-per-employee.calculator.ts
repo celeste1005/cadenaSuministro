@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface UnitsPerEmployeeResult {
   unitsPerEmployee: number;
@@ -29,7 +30,7 @@ export class UnitsPerEmployeeCalculator {
       where: {
         dispatch: {
           companyId,
-          dispatchDate: { gte: startDate, lte: endDate },
+          dispatchDate: dateRange(startDate, endDate),
           dispatchStatus: 'delivered',
         },
       },
@@ -43,11 +44,11 @@ export class UnitsPerEmployeeCalculator {
       },
     });
 
-    const totalUnitsDispatched = Number(dispatches._sum.quantityDispatched || 0);
-    const unitsPerEmployee = totalEmployees > 0 ? totalUnitsDispatched / totalEmployees : 0;
+    const totalUnitsDispatched = toNumber(dispatches._sum.quantityDispatched);
+    const unitsPerEmployee = safeDivide(totalUnitsDispatched, totalEmployees);
 
     return {
-      unitsPerEmployee: Number(unitsPerEmployee.toFixed(2)),
+      unitsPerEmployee: roundTo(unitsPerEmployee),
       totalUnitsDispatched,
       totalEmployees,
     };

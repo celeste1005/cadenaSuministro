@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface InventoryDurationResult {
   daysOfInventory: number;
@@ -31,7 +32,7 @@ export class InventoryDurationCalculator {
       _sum: { totalCost: true },
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
@@ -46,7 +47,7 @@ export class InventoryDurationCalculator {
 
     let finalInventoryValue = 0;
     for (const mov of inventoryMovements) {
-      const val = Number(mov.quantity) * Number(mov.unitCost || 0);
+      const val = toNumber(mov.quantity) * toNumber(mov.unitCost);
       if (mov.movementType === 'IN' || mov.movementType === 'PURCHASE') {
         finalInventoryValue += val;
       } else {
@@ -54,16 +55,14 @@ export class InventoryDurationCalculator {
       }
     }
 
-    const totalSalesMonth = Number(sales._sum.totalCost || 0);
+    const totalSalesMonth = toNumber(sales._sum.totalCost);
     const averageDailySales = totalSalesMonth / 30;
-    const daysOfInventory = averageDailySales > 0 
-      ? finalInventoryValue / averageDailySales 
-      : 0;
+    const daysOfInventory = safeDivide(finalInventoryValue, averageDailySales);
 
     return {
-      daysOfInventory: Number(daysOfInventory.toFixed(2)),
+      daysOfInventory: roundTo(daysOfInventory),
       finalInventoryValue,
-      averageDailySales: Number(averageDailySales.toFixed(2)),
+      averageDailySales: roundTo(averageDailySales),
     };
   }
 }

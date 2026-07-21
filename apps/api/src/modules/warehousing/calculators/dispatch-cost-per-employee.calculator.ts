@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface DispatchCostPerEmployeeResult {
   costPerEmployee: number;
@@ -28,7 +29,7 @@ export class DispatchCostPerEmployeeCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
         costType: 'WAREHOUSE_OPS',
       },
     });
@@ -41,11 +42,11 @@ export class DispatchCostPerEmployeeCalculator {
       },
     });
 
-    const totalOperationalCost = Number(costs._sum.amount || 0);
-    const costPerEmployee = totalEmployees > 0 ? totalOperationalCost / totalEmployees : 0;
+    const totalOperationalCost = toNumber(costs._sum.amount);
+    const costPerEmployee = safeDivide(totalOperationalCost, totalEmployees);
 
     return {
-      costPerEmployee: Number(costPerEmployee.toFixed(2)),
+      costPerEmployee: roundTo(costPerEmployee),
       totalOperationalCost,
       totalEmployees,
     };

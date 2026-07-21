@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface MerchandiseRotationResult {
   rotationRate: number;
@@ -29,7 +30,7 @@ export class MerchandiseRotationCalculator {
       _sum: { totalCost: true },
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
@@ -46,7 +47,7 @@ export class MerchandiseRotationCalculator {
     // Cálculo simplificado del valor actual del inventario
     let totalInventoryValue = 0;
     for (const mov of inventoryMovements) {
-      const val = Number(mov.quantity) * Number(mov.unitCost || 0);
+      const val = toNumber(mov.quantity) * toNumber(mov.unitCost);
       if (mov.movementType === 'IN' || mov.movementType === 'PURCHASE') {
         totalInventoryValue += val;
       } else {
@@ -54,14 +55,12 @@ export class MerchandiseRotationCalculator {
       }
     }
 
-    const totalSalesValue = Number(sales._sum.totalCost || 0);
+    const totalSalesValue = toNumber(sales._sum.totalCost);
     const averageInventoryValue = totalInventoryValue; // Simplificación
-    const rotationRate = averageInventoryValue > 0 
-      ? totalSalesValue / averageInventoryValue 
-      : 0;
+    const rotationRate = safeDivide(totalSalesValue, averageInventoryValue);
 
     return {
-      rotationRate: Number(rotationRate.toFixed(2)),
+      rotationRate: roundTo(rotationRate),
       totalSalesValue,
       averageInventoryValue,
     };

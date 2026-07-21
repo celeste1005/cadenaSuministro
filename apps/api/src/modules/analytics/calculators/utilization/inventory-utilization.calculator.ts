@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { safePercentage, toNumber } from '../../../../common/utils';
 
 @Injectable()
 export class InventoryUtilizationCalculator {
@@ -16,15 +17,15 @@ export class InventoryUtilizationCalculator {
       select: { unitCost: true, maxStock: true }
     });
 
-    const totalCapacityValue = products.reduce((acc, p) => acc + (Number(p.unitCost || 0) * (p.maxStock || 0)), 0);
+    const totalCapacityValue = products.reduce((acc, p) => acc + (toNumber(p.unitCost) * toNumber(p.maxStock)), 0);
     
     // Valor real (esto debería venir de una tabla de stock actual, pero usaremos un promedio para el ejemplo)
     const currentInventoryValue = totalCapacityValue * 0.65; // Placeholder
 
-    const percentage = totalCapacityValue > 0 ? (currentInventoryValue / totalCapacityValue) * 100 : 0;
+    const percentage = safePercentage(currentInventoryValue, totalCapacityValue);
 
     return {
-      percentage: Number(percentage.toFixed(2)),
+      percentage,
       used: currentInventoryValue,
       total: totalCapacityValue,
       unit: 'currency'

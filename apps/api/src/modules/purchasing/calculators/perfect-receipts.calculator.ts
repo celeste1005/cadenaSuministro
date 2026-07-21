@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common'; 
  import { PrismaService } from '../../../prisma/prisma.service'; 
+ import { dateRange, eachMonth, safePercentage } from '../../../common/utils'; 
  
  export interface PerfectReceiptsResult { 
    period: string; 
@@ -43,10 +44,7 @@ import { Injectable, Logger } from '@nestjs/common';
      const receivedOrders = await this.prisma.purchaseOrder.findMany({
        where: {
          companyId,
-         actualDeliveryDate: {
-           gte: startDate,
-           lte: endDate,
-         },
+         actualDeliveryDate: dateRange(startDate, endDate),
          ...(supplierId ? { supplierId } : {}),
        },
        include: {
@@ -63,9 +61,7 @@ import { Injectable, Logger } from '@nestjs/common';
      ); 
      
      const rejectedCount = rejectedOrders.length; 
-     const rejectedPercentage = totalOrdersReceived > 0 
-       ? (rejectedCount / totalOrdersReceived) * 100 
-       : 0; 
+     const rejectedPercentage = safePercentage(rejectedCount, totalOrdersReceived); 
  
      // Calcular desglose por proveedor 
      const rejectedBySupplier = await this.calculateBySupplier(companyId, startDate, endDate, supplierId); 
@@ -77,7 +73,7 @@ import { Injectable, Logger } from '@nestjs/common';
        period: `${startDate.toISOString().slice(0,7)} to ${endDate.toISOString().slice(0,7)}`, 
        totalOrdersReceived, 
        rejectedOrders: rejectedCount, 
-       rejectedPercentage: Number(rejectedPercentage.toFixed(2)), 
+       rejectedPercentage, 
        rejectedBySupplier, 
        topRejectionReasons, 
      }; 
@@ -88,10 +84,7 @@ import { Injectable, Logger } from '@nestjs/common';
        by: ['supplierId'],
        where: {
          companyId,
-         actualDeliveryDate: {
-           gte: startDate,
-           lte: endDate,
-         },
+         actualDeliveryDate: dateRange(startDate, endDate),
          ...(supplierId ? { supplierId } : {}),
        },
        _count: {
@@ -113,10 +106,7 @@ import { Injectable, Logger } from '@nestjs/common';
        by: ['supplierId'],
        where: {
          companyId,
-         actualDeliveryDate: {
-           gte: startDate,
-           lte: endDate,
-         },
+         actualDeliveryDate: dateRange(startDate, endDate),
          OR: [
            { status: 'rejected' },
            { rejectionReason: { not: null } }
@@ -137,7 +127,7 @@ import { Injectable, Logger } from '@nestjs/common';
          supplierName: supplier?.name || 'Unknown',
          rejectedOrders: rejected,
          totalOrders: total,
-         rejectionRate: Number(((rejected / total) * 100).toFixed(2)),
+         rejectionRate: safePercentage(rejected, total),
        };
      });
    }
@@ -147,10 +137,7 @@ import { Injectable, Logger } from '@nestjs/common';
        by: ['rejectionReason'],
        where: {
          companyId,
-         actualDeliveryDate: {
-           gte: startDate,
-           lte: endDate,
-         },
+         actualDeliveryDate: dateRange(startDate, endDate),
          rejectionReason: { not: null },
        },
        _count: {
@@ -180,22 +167,15 @@ import { Injectable, Logger } from '@nestjs/common';
      supplierId?: string, 
    ): Promise<Array<{ month: string; value: number; totalOrders: number; rejectedOrders: number }>> { 
      const results = []; 
-     let currentDate = new Date(startDate); 
      
-     while (currentDate <= endDate) { 
-       const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1); 
-       const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0); 
-       
+     for (const { monthStart, monthEnd } of eachMonth(startDate, endDate)) { 
        const stats = await this.prisma.purchaseOrder.aggregate({ 
          _count: { 
            id: true, 
          }, 
          where: {
            companyId,
-           actualDeliveryDate: { 
-             gte: monthStart, 
-             lte: monthEnd, 
-           }, 
+           actualDeliveryDate: dateRange(monthStart, monthEnd), 
            ...(supplierId ? { supplierId } : {}), 
          }, 
        }); 
@@ -203,10 +183,7 @@ import { Injectable, Logger } from '@nestjs/common';
        const rejectedStats = await this.prisma.purchaseOrder.count({ 
          where: {
            companyId,
-           actualDeliveryDate: { 
-             gte: monthStart, 
-             lte: monthEnd, 
-           }, 
+           actualDeliveryDate: dateRange(monthStart, monthEnd), 
            OR: [ 
              { status: 'rejected' }, 
              { rejectionReason: { not: null } } 
@@ -217,16 +194,13 @@ import { Injectable, Logger } from '@nestjs/common';
        
        const totalOrders = stats._count.id; 
        const rejectedOrders = rejectedStats; 
-       const value = totalOrders > 0 ? (rejectedOrders / totalOrders) * 100 : 0; 
        
        results.push({ 
          month: monthStart.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }), 
-         value: Number(value.toFixed(2)), 
+         value: safePercentage(rejectedOrders, totalOrders), 
          totalOrders, 
          rejectedOrders, 
        }); 
-       
-       currentDate.setMonth(currentDate.getMonth() + 1); 
      } 
      
      return results; 

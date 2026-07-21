@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { roundTo, toNumber } from '../../../common/utils';
 
 export interface EconomicInventoryValueResult {
 	economicInventoryValue: number;
@@ -32,8 +33,8 @@ export class EconomicInventoryValueCalculator {
 		let economicInventoryValue = 0;
 
 		for (const record of records) {
-			const units = Number(record.theoreticalQuantity || 0);
-			const unitCost = Number(record.product?.unitCost || 0);
+			const units = toNumber(record.theoreticalQuantity);
+			const unitCost = toNumber(record.product?.unitCost);
 
 			totalUnits += units;
 			economicInventoryValue += units * unitCost;
@@ -48,7 +49,7 @@ export class EconomicInventoryValueCalculator {
 		}
 
 		return {
-			economicInventoryValue: Number(economicInventoryValue.toFixed(2)),
+			economicInventoryValue: roundTo(economicInventoryValue),
 			totalUnits,
 		};
 	}

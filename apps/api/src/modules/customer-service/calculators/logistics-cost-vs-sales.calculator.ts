@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage, toNumber } from '../../../common/utils';
 
 export interface LogisticsCostVsSalesResult {
   logisticsCostPercentage: number;
@@ -28,7 +29,7 @@ export class LogisticsCostVsSalesCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
         // Incluye todos los costos logísticos (Transporte, Bodega, etc.)
       },
     });
@@ -37,16 +38,16 @@ export class LogisticsCostVsSalesCalculator {
       _sum: { totalAmount: true },
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
-    const totalLogisticsCost = Number(logisticsCosts._sum.amount || 0);
-    const totalSales = Number(sales._sum.totalAmount || 0);
-    const logisticsCostPercentage = totalSales > 0 ? (totalLogisticsCost / totalSales) * 100 : 0;
+    const totalLogisticsCost = toNumber(logisticsCosts._sum.amount);
+    const totalSales = toNumber(sales._sum.totalAmount);
+    const logisticsCostPercentage = safePercentage(totalLogisticsCost, totalSales);
 
     return {
-      logisticsCostPercentage: Number(logisticsCostPercentage.toFixed(2)),
+      logisticsCostPercentage,
       totalLogisticsCost,
       totalSales,
     };

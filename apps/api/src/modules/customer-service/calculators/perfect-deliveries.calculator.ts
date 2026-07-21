@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  dateRange,
+  eachMonth,
+  MONTH_LABELS_ES,
+  safePercentage,
+} from '../../../common/utils';
 
 export interface PerfectDeliveriesResult {
   perfectDeliveriesPercentage: number;
@@ -30,10 +36,7 @@ export class PerfectDeliveriesCalculator {
 
     const whereBase = {
       companyId,
-      dispatchDate: {
-        gte: startDate,
-        lte: endDate,
-      },
+      dispatchDate: dateRange(startDate, endDate),
       dispatchStatus: 'delivered',
     };
 
@@ -72,12 +75,10 @@ export class PerfectDeliveriesCalculator {
       } as any,
     });
 
-    const perfectDeliveriesPercentage = totalOrders > 0 
-      ? (perfectOrders / totalOrders) * 100 
-      : 0;
+    const perfectDeliveriesPercentage = safePercentage(perfectOrders, totalOrders);
 
     return {
-      perfectDeliveriesPercentage: Number(perfectDeliveriesPercentage.toFixed(2)),
+      perfectDeliveriesPercentage,
       totalOrders,
       perfectOrders,
       onTimeOrders,
@@ -88,19 +89,12 @@ export class PerfectDeliveriesCalculator {
 
   async getMonthlyData(companyId: string, year: number): Promise<any[]> {
     const results = [];
-    const months = [
-      'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 
-      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
-    ];
 
-    for (let i = 0; i < 12; i++) {
-      const monthStart = new Date(year, i, 1);
-      const monthEnd = new Date(year, i + 1, 0);
-
+    for (const { monthStart, monthEnd } of eachMonth(new Date(year, 0, 1), new Date(year, 11, 31))) {
       const stats = await this.calculate(companyId, monthStart, monthEnd);
 
       results.push({
-        month: months[i],
+        month: MONTH_LABELS_ES[monthStart.getMonth()],
         value: stats.perfectDeliveriesPercentage,
         total: stats.totalOrders,
         perfect: stats.perfectOrders,

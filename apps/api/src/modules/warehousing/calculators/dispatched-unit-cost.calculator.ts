@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface DispatchedUnitCostResult {
   costPerDispatchedUnit: number;
@@ -28,7 +29,7 @@ export class DispatchedUnitCostCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
         costType: 'WAREHOUSE_OPS',
       },
     });
@@ -38,18 +39,18 @@ export class DispatchedUnitCostCalculator {
       where: {
         dispatch: {
           companyId,
-          dispatchDate: { gte: startDate, lte: endDate },
+          dispatchDate: dateRange(startDate, endDate),
           dispatchStatus: 'delivered',
         },
       },
     });
 
-    const totalOperationalCost = Number(costs._sum.amount || 0);
-    const totalUnitsDispatched = Number(dispatches._sum.quantityDispatched || 0);
-    const costPerDispatchedUnit = totalUnitsDispatched > 0 ? totalOperationalCost / totalUnitsDispatched : 0;
+    const totalOperationalCost = toNumber(costs._sum.amount);
+    const totalUnitsDispatched = toNumber(dispatches._sum.quantityDispatched);
+    const costPerDispatchedUnit = safeDivide(totalOperationalCost, totalUnitsDispatched);
 
     return {
-      costPerDispatchedUnit: Number(costPerDispatchedUnit.toFixed(2)),
+      costPerDispatchedUnit: roundTo(costPerDispatchedUnit),
       totalOperationalCost,
       totalUnitsDispatched,
     };

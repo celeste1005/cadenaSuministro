@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface StoredUnitCostResult {
   costPerUnit: number;
@@ -28,7 +29,7 @@ export class StoredUnitCostCalculator {
       _sum: { amount: true },
       where: {
         warehouseId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
         costType: 'WAREHOUSING',
       },
     });
@@ -38,17 +39,17 @@ export class StoredUnitCostCalculator {
       _sum: { quantity: true },
       where: {
         warehouseId,
-        movementDate: { gte: startDate, lte: endDate },
+        movementDate: dateRange(startDate, endDate),
         movementType: 'IN',
       },
     });
 
-    const totalWarehousingCost = Number(costs._sum.amount || 0);
-    const totalUnitsStored = Number(movements._sum.quantity || 0);
-    const costPerUnit = totalUnitsStored > 0 ? totalWarehousingCost / totalUnitsStored : 0;
+    const totalWarehousingCost = toNumber(costs._sum.amount);
+    const totalUnitsStored = toNumber(movements._sum.quantity);
+    const costPerUnit = safeDivide(totalWarehousingCost, totalUnitsStored);
 
     return {
-      costPerUnit: Number(costPerUnit.toFixed(2)),
+      costPerUnit: roundTo(costPerUnit),
       totalWarehousingCost,
       totalUnitsStored,
     };

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface TransportComparativeResult {
   ownCostPerUnit: number;
@@ -29,7 +30,7 @@ export class TransportComparativeCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
       },
     });
 
@@ -39,7 +40,7 @@ export class TransportComparativeCalculator {
       where: {
         dispatch: {
           companyId,
-          dispatchDate: { gte: startDate, lte: endDate },
+          dispatchDate: dateRange(startDate, endDate),
         },
       },
     });
@@ -49,7 +50,7 @@ export class TransportComparativeCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
       },
     });
 
@@ -59,25 +60,25 @@ export class TransportComparativeCalculator {
       where: {
         dispatch: {
           companyId,
-          dispatchDate: { gte: startDate, lte: endDate },
+          dispatchDate: dateRange(startDate, endDate),
         },
       },
     });
 
-    const ownTotalCost = Number(ownCosts._sum.amount || 0);
-    const ownTotalUnits = Number(ownUnits._sum.quantityDispatched || 0);
-    const ownCostPerUnit = ownTotalUnits > 0 ? ownTotalCost / ownTotalUnits : 0;
+    const ownTotalCost = toNumber(ownCosts._sum.amount);
+    const ownTotalUnits = toNumber(ownUnits._sum.quantityDispatched);
+    const ownCostPerUnit = safeDivide(ownTotalCost, ownTotalUnits);
 
-    const thirdPartyTotalCost = Number(thirdPartyCosts._sum.amount || 0);
-    const thirdPartyTotalUnits = Number(thirdPartyUnits._sum.quantityDispatched || 0);
-    const thirdPartyCostPerUnit = thirdPartyTotalUnits > 0 ? thirdPartyTotalCost / thirdPartyTotalUnits : 0;
+    const thirdPartyTotalCost = toNumber(thirdPartyCosts._sum.amount);
+    const thirdPartyTotalUnits = toNumber(thirdPartyUnits._sum.quantityDispatched);
+    const thirdPartyCostPerUnit = safeDivide(thirdPartyTotalCost, thirdPartyTotalUnits);
 
-    const efficiencyRatio = thirdPartyCostPerUnit > 0 ? ownCostPerUnit / thirdPartyCostPerUnit : 0;
+    const efficiencyRatio = safeDivide(ownCostPerUnit, thirdPartyCostPerUnit);
 
     return {
-      ownCostPerUnit: Number(ownCostPerUnit.toFixed(2)),
-      thirdPartyCostPerUnit: Number(thirdPartyCostPerUnit.toFixed(2)),
-      efficiencyRatio: Number(efficiencyRatio.toFixed(2)),
+      ownCostPerUnit: roundTo(ownCostPerUnit),
+      thirdPartyCostPerUnit: roundTo(thirdPartyCostPerUnit),
+      efficiencyRatio: roundTo(efficiencyRatio),
     };
   }
 }

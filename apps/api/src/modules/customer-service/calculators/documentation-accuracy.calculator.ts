@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage } from '../../../common/utils';
 
 export interface DocumentationAccuracyResult {
   accuracyPercentage: number;
@@ -27,7 +28,7 @@ export class DocumentationAccuracyCalculator {
     const totalOrders = await this.prisma.dispatch.count({
       where: {
         companyId,
-        dispatchDate: { gte: startDate, lte: endDate },
+        dispatchDate: dateRange(startDate, endDate),
         dispatchStatus: 'delivered',
       },
     });
@@ -35,16 +36,16 @@ export class DocumentationAccuracyCalculator {
     const docsOkOrders = await this.prisma.dispatch.count({
       where: {
         companyId,
-        dispatchDate: { gte: startDate, lte: endDate },
+        dispatchDate: dateRange(startDate, endDate),
         dispatchStatus: 'delivered',
         documentationOk: true,
       },
     });
 
-    const accuracyPercentage = totalOrders > 0 ? (docsOkOrders / totalOrders) * 100 : 0;
+    const accuracyPercentage = safePercentage(docsOkOrders, totalOrders);
 
     return {
-      accuracyPercentage: Number(accuracyPercentage.toFixed(2)),
+      accuracyPercentage,
       docsOkOrders,
       totalOrders,
     };
