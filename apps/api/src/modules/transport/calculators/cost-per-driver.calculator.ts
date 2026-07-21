@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface CostPerDriverResult {
   costPerDriver: number;
@@ -28,7 +29,7 @@ export class CostPerDriverCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
       },
     });
 
@@ -40,11 +41,11 @@ export class CostPerDriverCalculator {
       },
     });
 
-    const totalTransportCost = Number(transportCosts._sum.amount || 0);
-    const costPerDriver = totalDrivers > 0 ? totalTransportCost / totalDrivers : 0;
+    const totalTransportCost = toNumber(transportCosts._sum.amount);
+    const costPerDriver = safeDivide(totalTransportCost, totalDrivers);
 
     return {
-      costPerDriver: Number(costPerDriver.toFixed(2)),
+      costPerDriver: roundTo(costPerDriver),
       totalTransportCost,
       totalDrivers,
     };

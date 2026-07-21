@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { safePercentage } from '../../../../common/utils';
 
 @Injectable()
 export class TransportUtilizationCalculator {
@@ -22,10 +23,10 @@ export class TransportUtilizationCalculator {
       }
     });
 
-    const percentage = totalVehicles > 0 ? (activeVehicles / totalVehicles) * 100 : 0;
+    const percentage = safePercentage(activeVehicles, totalVehicles);
 
     return {
-      percentage: Number(percentage.toFixed(2)),
+      percentage,
       used: activeVehicles,
       total: totalVehicles,
       unit: 'vehicles'

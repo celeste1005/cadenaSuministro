@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage } from '../../../common/utils';
 
 export interface OrderQualityResult {
   qualityPercentage: number;
@@ -28,25 +29,23 @@ export class OrderQualityCalculator {
     const totalOrders = await this.prisma.purchaseOrder.count({
       where: {
         companyId,
-        orderDate: { gte: startDate, lte: endDate },
+        orderDate: dateRange(startDate, endDate),
       },
     });
 
     const ordersWithoutIssues = await this.prisma.purchaseOrder.count({
       where: {
         companyId,
-        orderDate: { gte: startDate, lte: endDate },
+        orderDate: dateRange(startDate, endDate),
         status: { not: 'rejected' },
         rejectionReason: null,
       },
     });
 
-    const qualityPercentage = totalOrders > 0 
-      ? (ordersWithoutIssues / totalOrders) * 100 
-      : 0;
+    const qualityPercentage = safePercentage(ordersWithoutIssues, totalOrders);
 
     return {
-      qualityPercentage: Number(qualityPercentage.toFixed(2)),
+      qualityPercentage,
       ordersWithoutIssues,
       totalOrders,
     };

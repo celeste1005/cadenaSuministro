@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage } from '../../../common/utils';
 
 export interface DispatchComplianceResult {
   compliancePercentage: number;
@@ -27,24 +28,22 @@ export class DispatchComplianceCalculator {
     const ordersRequested = await this.prisma.sale.count({
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
     const ordersDispatched = await this.prisma.dispatch.count({
       where: {
         companyId,
-        dispatchDate: { gte: startDate, lte: endDate },
+        dispatchDate: dateRange(startDate, endDate),
         dispatchStatus: { in: ['dispatched', 'delivered'] },
       },
     });
 
-    const compliancePercentage = ordersRequested > 0 
-      ? (ordersDispatched / ordersRequested) * 100 
-      : 0;
+    const compliancePercentage = safePercentage(ordersDispatched, ordersRequested);
 
     return {
-      compliancePercentage: Number(compliancePercentage.toFixed(2)),
+      compliancePercentage,
       ordersDispatched,
       ordersRequested,
     };

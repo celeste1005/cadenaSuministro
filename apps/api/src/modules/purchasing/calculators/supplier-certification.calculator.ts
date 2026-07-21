@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { safePercentage } from '../../../common/utils';
 
 export interface SupplierCertificationResult {
   certificationPercentage: number;
@@ -32,12 +33,10 @@ export class SupplierCertificationCalculator {
       },
     });
 
-    const certificationPercentage = totalSuppliers > 0 
-      ? (certifiedSuppliers / totalSuppliers) * 100 
-      : 0;
+    const certificationPercentage = safePercentage(certifiedSuppliers, totalSuppliers);
 
     return {
-      certificationPercentage: Number(certificationPercentage.toFixed(2)),
+      certificationPercentage,
       certifiedSuppliers,
       totalSuppliers,
     };

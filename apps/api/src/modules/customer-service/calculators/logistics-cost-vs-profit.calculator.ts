@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage, toNumber } from '../../../common/utils';
 
 export interface LogisticsCostVsProfitResult {
   logisticsCostVsProfitPercentage: number;
@@ -28,7 +29,7 @@ export class LogisticsCostVsProfitCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
       },
     });
 
@@ -36,16 +37,16 @@ export class LogisticsCostVsProfitCalculator {
       _sum: { totalAmount: true, totalCost: true },
       where: {
         companyId,
-        saleDate: { gte: startDate, lte: endDate },
+        saleDate: dateRange(startDate, endDate),
       },
     });
 
-    const totalLogisticsCost = Number(logisticsCosts._sum.amount || 0);
-    const grossProfit = Number(salesData._sum.totalAmount || 0) - Number(salesData._sum.totalCost || 0);
-    const logisticsCostVsProfitPercentage = grossProfit > 0 ? (totalLogisticsCost / grossProfit) * 100 : 0;
+    const totalLogisticsCost = toNumber(logisticsCosts._sum.amount);
+    const grossProfit = toNumber(salesData._sum.totalAmount) - toNumber(salesData._sum.totalCost);
+    const logisticsCostVsProfitPercentage = safePercentage(totalLogisticsCost, grossProfit);
 
     return {
-      logisticsCostVsProfitPercentage: Number(logisticsCostVsProfitPercentage.toFixed(2)),
+      logisticsCostVsProfitPercentage,
       totalLogisticsCost,
       grossProfit,
     };

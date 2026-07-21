@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage } from '../../../common/utils';
 
 export interface CompleteDeliveriesResult {
   completePercentage: number;
@@ -27,7 +28,7 @@ export class CompleteDeliveriesCalculator {
     const totalOrders = await this.prisma.dispatch.count({
       where: {
         companyId,
-        dispatchDate: { gte: startDate, lte: endDate },
+        dispatchDate: dateRange(startDate, endDate),
         dispatchStatus: 'delivered',
       },
     });
@@ -35,16 +36,16 @@ export class CompleteDeliveriesCalculator {
     const completeOrders = await this.prisma.dispatch.count({
       where: {
         companyId,
-        dispatchDate: { gte: startDate, lte: endDate },
+        dispatchDate: dateRange(startDate, endDate),
         dispatchStatus: 'delivered',
         deliveredComplete: true,
       },
     });
 
-    const completePercentage = totalOrders > 0 ? (completeOrders / totalOrders) * 100 : 0;
+    const completePercentage = safePercentage(completeOrders, totalOrders);
 
     return {
-      completePercentage: Number(completePercentage.toFixed(2)),
+      completePercentage,
       completeOrders,
       totalOrders,
     };

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { safePercentage } from '../../../common/utils';
 
 export interface InventoryAgingResult {
   agingPercentage: number;
@@ -51,10 +52,10 @@ export class InventoryAgingCalculator {
       }
     }
 
-    const agingPercentage = totalUnits > 0 ? (obsoleteUnits / totalUnits) * 100 : 0;
+    const agingPercentage = safePercentage(obsoleteUnits, totalUnits);
 
     return {
-      agingPercentage: Number(agingPercentage.toFixed(2)),
+      agingPercentage,
       obsoleteUnits,
       totalUnits,
     };

@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  dateRange,
+  eachMonth,
+  MONTH_LABELS_ES,
+  safePercentage,
+  toNumber,
+} from '../../../common/utils';
 
 export interface CapacityUtilizationResult {
   utilizationPercentage: number;
@@ -40,21 +47,16 @@ export class CapacityUtilizationCalculator {
       },
       where: {
         machineId,
-        productionDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        productionDate: dateRange(startDate, endDate),
       },
     });
 
-    const capacityUsed = Number(production._sum.quantityProduced || 0);
-    const capacityAvailable = Number(machine.maxCapacity || 0);
-    const utilizationPercentage = capacityAvailable > 0 
-      ? (capacityUsed / capacityAvailable) * 100 
-      : 0;
+    const capacityUsed = toNumber(production._sum.quantityProduced);
+    const capacityAvailable = toNumber(machine.maxCapacity);
+    const utilizationPercentage = safePercentage(capacityUsed, capacityAvailable);
 
     return {
-      utilizationPercentage: Number(utilizationPercentage.toFixed(2)),
+      utilizationPercentage,
       capacityUsed,
       capacityAvailable,
       period: `${startDate.toISOString().slice(0,10)} to ${endDate.toISOString().slice(0,10)}`,
@@ -63,26 +65,20 @@ export class CapacityUtilizationCalculator {
 
   async getMonthlyData(machineId: string, year: number): Promise<any[]> {
     const results = [];
-    const months = [
-      'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 
-      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
-    ];
 
-    for (let i = 0; i < 12; i++) {
-      const monthStart = new Date(year, i, 1);
-      const monthEnd = new Date(year, i + 1, 0);
-
+    for (const { monthStart, monthEnd } of eachMonth(new Date(year, 0, 1), new Date(year, 11, 31))) {
+      const month = MONTH_LABELS_ES[monthStart.getMonth()];
       try {
         const stats = await this.calculate(machineId, monthStart, monthEnd);
         results.push({
-          month: months[i],
+          month,
           value: stats.utilizationPercentage,
           capacityUsed: stats.capacityUsed,
           capacityAvailable: stats.capacityAvailable,
         });
       } catch (error) {
         results.push({
-          month: months[i],
+          month,
           value: 0,
           capacityUsed: 0,
           capacityAvailable: 0,

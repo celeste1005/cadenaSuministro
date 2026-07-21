@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface InternationalTradeUnitCostResult {
   unitCost: number;
@@ -30,7 +31,7 @@ export class InternationalTradeUnitCostCalculator {
       _sum: { amount: true },
       where: {
         companyId,
-        costDate: { gte: startDate, lte: endDate },
+        costDate: dateRange(startDate, endDate),
         costType: type,
       },
     });
@@ -41,19 +42,19 @@ export class InternationalTradeUnitCostCalculator {
       _sum: { quantity: true },
       where: {
         companyId,
-        movementDate: { gte: startDate, lte: endDate },
+        movementDate: dateRange(startDate, endDate),
         // En un sistema real, tendríamos una tabla de operaciones de comercio exterior
         // Aquí asumimos que se mapean a tipos de movimiento específicos
         movementType: type === 'IMPORT' ? 'PURCHASE' : 'SALE',
       },
     });
 
-    const totalOperationCost = Number(costs._sum.amount || 0);
-    const totalUnits = Number(movements._sum.quantity || 0);
-    const unitCost = totalUnits > 0 ? totalOperationCost / totalUnits : 0;
+    const totalOperationCost = toNumber(costs._sum.amount);
+    const totalUnits = toNumber(movements._sum.quantity);
+    const unitCost = safeDivide(totalOperationCost, totalUnits);
 
     return {
-      unitCost: Number(unitCost.toFixed(2)),
+      unitCost: roundTo(unitCost),
       totalOperationCost,
       totalUnits,
     };

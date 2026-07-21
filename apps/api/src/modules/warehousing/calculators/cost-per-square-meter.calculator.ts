@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, roundTo, safeDivide, toNumber } from '../../../common/utils';
 
 export interface CostPerSquareMeterResult {
   costPerM2: number;
@@ -40,19 +41,16 @@ export class CostPerSquareMeterCalculator {
       },
       where: {
         warehouseId,
-        costDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        costDate: dateRange(startDate, endDate),
       },
     });
 
-    const totalCost = Number(costs._sum.amount || 0);
-    const usableArea = Number(warehouse.usableAreaM2 || 0);
-    const costPerM2 = usableArea > 0 ? totalCost / usableArea : 0;
+    const totalCost = toNumber(costs._sum.amount);
+    const usableArea = toNumber(warehouse.usableAreaM2);
+    const costPerM2 = safeDivide(totalCost, usableArea);
 
     return {
-      costPerM2: Number(costPerM2.toFixed(2)),
+      costPerM2: roundTo(costPerM2),
       totalCost,
       usableArea,
       warehouseName: warehouse.name,

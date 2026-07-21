@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { dateRange, safePercentage, toNumber } from '../../../common/utils';
 
 export interface MachinePerformanceResult {
   performancePercentage: number;
@@ -40,20 +41,18 @@ export class MachinePerformanceCalculator {
       },
       where: {
         machineId,
-        productionDate: { gte: startDate, lte: endDate },
+        productionDate: dateRange(startDate, endDate),
       },
     });
 
-    const realProduction = Number(production._sum.quantityProduced || 0);
+    const realProduction = toNumber(production._sum.quantityProduced);
     // Capacidad estándar = Capacidad Máxima * Tasa de Eficiencia (ajustada por tiempo del periodo si fuera necesario)
     // Para simplificar, usamos la capacidad máxima configurada.
-    const standardCapacity = Number(machine.maxCapacity || 0);
-    const performancePercentage = standardCapacity > 0 
-      ? (realProduction / standardCapacity) * 100 
-      : 0;
+    const standardCapacity = toNumber(machine.maxCapacity);
+    const performancePercentage = safePercentage(realProduction, standardCapacity);
 
     return {
-      performancePercentage: Number(performancePercentage.toFixed(2)),
+      performancePercentage,
       realProduction,
       standardCapacity,
       period: `${startDate.toISOString().slice(0,10)} to ${endDate.toISOString().slice(0,10)}`,

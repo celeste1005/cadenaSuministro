@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  dateRange,
+  roundTo,
+  safePercentage,
+  toNumber,
+} from '../../../common/utils';
 
 export interface InventoryAccuracyResult {
   accuracyPercentage: number;
@@ -27,10 +33,7 @@ export class InventoryAccuracyCalculator {
     const records = await this.prisma.physicalInventory.findMany({
       where: {
         companyId,
-        inventoryDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        inventoryDate: dateRange(startDate, endDate),
       },
       include: {
         product: true,
@@ -41,8 +44,8 @@ export class InventoryAccuracyCalculator {
     let totalInventoryValue = 0;
 
     for (const record of records) {
-      totalDifference += Math.abs(Number(record.differenceValue || 0));
-      totalInventoryValue += Number(record.theoreticalQuantity) * Number(record.product.unitCost || 0);
+      totalDifference += Math.abs(toNumber(record.differenceValue));
+      totalInventoryValue += toNumber(record.theoreticalQuantity) * toNumber(record.product.unitCost);
     }
 
     if (totalInventoryValue === 0) {
@@ -54,10 +57,10 @@ export class InventoryAccuracyCalculator {
       };
     }
 
-    const accuracyPercentage = (totalDifference / totalInventoryValue) * 100;
+    const accuracyPercentage = safePercentage(totalDifference, totalInventoryValue);
 
     return {
-      accuracyPercentage: Number(accuracyPercentage.toFixed(2)),
+      accuracyPercentage,
       totalDifference,
       totalInventoryValue,
     };
@@ -69,10 +72,7 @@ export class InventoryAccuracyCalculator {
   async getTimeSeries(startDate: Date, endDate: Date): Promise<any[]> {
     const records = await this.prisma.physicalInventory.findMany({
       where: {
-        inventoryDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        inventoryDate: dateRange(startDate, endDate),
       },
       include: {
         product: true,
@@ -88,19 +88,15 @@ export class InventoryAccuracyCalculator {
       if (!acc[month]) {
         acc[month] = { totalDifference: 0, totalInventoryValue: 0 };
       }
-      acc[month].totalDifference += Math.abs(Number(record.differenceValue || 0));
-      acc[month].totalInventoryValue += Number(record.theoreticalQuantity) * Number(record.product.unitCost || 0);
+      acc[month].totalDifference += Math.abs(toNumber(record.differenceValue));
+      acc[month].totalInventoryValue += toNumber(record.theoreticalQuantity) * toNumber(record.product.unitCost);
       return acc;
     }, {} as Record<number, { totalDifference: number; totalInventoryValue: number }>);
 
     return Object.entries(grouped).map(([month, data]) => {
-      const accuracyPercentage = data.totalInventoryValue > 0 
-        ? (data.totalDifference / data.totalInventoryValue) * 100 
-        : 0;
-
       return {
         month: parseInt(month),
-        accuracyPercentage: Number(accuracyPercentage.toFixed(2)),
+        accuracyPercentage: safePercentage(data.totalDifference, data.totalInventoryValue),
         totalDifference: data.totalDifference,
         totalInventoryValue: data.totalInventoryValue,
       };
