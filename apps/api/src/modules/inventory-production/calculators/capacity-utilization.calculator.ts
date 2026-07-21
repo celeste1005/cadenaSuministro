@@ -72,22 +72,13 @@ export class CapacityUtilizationCalculator {
       const monthStart = new Date(year, i, 1);
       const monthEnd = new Date(year, i + 1, 0);
 
-      try {
-        const stats = await this.calculate(machineId, monthStart, monthEnd);
-        results.push({
-          month: months[i],
-          value: stats.utilizationPercentage,
-          capacityUsed: stats.capacityUsed,
-          capacityAvailable: stats.capacityAvailable,
-        });
-      } catch (error) {
-        results.push({
-          month: months[i],
-          value: 0,
-          capacityUsed: 0,
-          capacityAvailable: 0,
-        });
-      }
+      const stats = await this.calculate(machineId, monthStart, monthEnd);
+      results.push({
+        month: months[i],
+        value: stats.utilizationPercentage,
+        capacityUsed: stats.capacityUsed,
+        capacityAvailable: stats.capacityAvailable,
+      });
     }
 
     return results;
